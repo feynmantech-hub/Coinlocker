@@ -1,0 +1,187 @@
+	{clickAction}">
+                    <span class="box-label">${box.id} (${box.size})</span>
+                    ${statusText}<br>¥${box.price}
+                </div>
+            `;
+        });
+        gridHtml += '</div>';
+
+        main.innerHTML = `
+            <div class="message">ボックスを選んでください<br><span class="sub-message">Select a locker box.</span></div>
+            ${gridHtml}
+            <button class="btn btn-back" onclick="renderHome()">戻る</button>
+        `;
+    }
+
+    function selectBox(id) {
+        selectedBoxId = id;
+        const box = boxes.find(b => b.id === id);
+        
+        main.innerHTML = `
+            <div class="message">お支払い方法を選んでください<br><span class="sub-message">Select payment method.</span></div>
+            <div style="font-size: 2rem; font-weight:bold; color:#e74c3c; margin-bottom:20px;">¥${box.price}</div>
+            
+            <button class="btn btn-option" onclick="processPayment('cash')">現金 (Cash)</button>
+            <button class="btn btn-option" onclick="processPayment('ic')">交通系ICカード (Suica/Pasmo)</button>
+            
+            <button class="btn btn-back" onclick="startDeposit()">戻る</button>
+        `;
+    }
+
+    function processPayment(method) {
+        // Simulating Payment Processing
+        main.innerHTML = `<div class="message">処理中...<br><span class="sub-message">Processing...</span></div>`;
+        
+        setTimeout(() => {
+            const box = boxes.find(b => b.id === selectedBoxId);
+            box.status = 'used';
+            
+            if (method === 'cash') {
+                // Generate simple PIN
+                const newPin = Math.floor(1000 + Math.random() * 9000).toString();
+                box.pin = newPin;
+                showReceipt(box.id, newPin);
+            } else {
+                box.pin = 'IC'; // Marker for IC card
+                showCompleteIC(box.id);
+            }
+        }, 1500);
+    }
+
+    function showReceipt(boxId, pin) {
+        main.innerHTML = `
+            <div class="message">施錠しました。<br>領収書をお取りください。<br><span class="sub-message">Locked. Please take your receipt.</span></div>
+            
+            <div id="receipt" style="display:block;">
+                *** 領収書 / Receipt ***<br>
+                BOX番号: ${boxId}<br>
+                金額: ¥${boxes.find(b=>b.id===boxId).price}<br>
+                ----------------<br>
+                <span style="font-size:1.2rem; font-weight:bold;">暗証番号: ${pin}</span><br>
+                ----------------<br>
+                ※この番号は開ける時に必要です
+            </div>
+
+            <button class="btn btn-confirm" onclick="renderHome()">終了 (Finish)</button>
+        `;
+    }
+
+    function showCompleteIC(boxId) {
+        main.innerHTML = `
+            <div class="message">施錠しました。<br><span class="sub-message">Locked via IC Card.</span></div>
+            <div style="font-size:5rem; color:#27ae60;">✔</div>
+            <p>取り出す際も同じカードをタッチしてください。</p>
+            <button class="btn btn-confirm" onclick="renderHome()">終了 (Finish)</button>
+        `;
+    }
+
+    // 2. RETRIEVE FLOW
+    function startRetrieve() {
+        main.innerHTML = `
+            <div class="message">鍵はお持ちですか？<br><span class="sub-message">Do you have the key?</span></div>
+            <button class="btn btn-option" onclick="retrieveByPin()">領収書 (PIN Code)</button>
+            <button class="btn btn-option" onclick="retrieveByIC()">交通系ICカード</button>
+            <button class="btn btn-back" onclick="renderHome()">戻る</button>
+        `;
+    }
+
+    function retrieveByPin() {
+        inputPin = "";
+        renderPinPad();
+    }
+
+    function renderPinPad() {
+        let stars = "*".repeat(inputPin.length);
+        if(inputPin.length === 0) stars = "____";
+
+        main.innerHTML = `
+            <div class="message">暗証番号を入力してください<br><span class="sub-message">Enter PIN code on receipt.</span></div>
+            <div style="font-size: 2rem; letter-spacing: 5px; margin-bottom: 20px; border:1px solid #ccc; padding:10px; width:80%; background:#fff;">${stars}</div>
+            
+            <div class="keypad">
+                <button class="key" onclick="addPin('1')">1</button>
+                <button class="key" onclick="addPin('2')">2</button>
+                <button class="key" onclick="addPin('3')">3</button>
+                <button class="key" onclick="addPin('4')">4</button>
+                <button class="key" onclick="addPin('5')">5</button>
+                <button class="key" onclick="addPin('6')">6</button>
+                <button class="key" onclick="addPin('7')">7</button>
+                <button class="key" onclick="addPin('8')">8</button>
+                <button class="key" onclick="addPin('9')">9</button>
+                <button class="key" style="background:#f1c40f" onclick="clearPin()">C</button>
+                <button class="key" onclick="addPin('0')">0</button>
+                <button class="key" style="background:#3498db; color:white;" onclick="confirmPin()">確定</button>
+            </div>
+            <button class="btn btn-back" onclick="startRetrieve()">戻る</button>
+        `;
+    }
+
+    function addPin(num) {
+        if(inputPin.length < 4) {
+            inputPin += num;
+            renderPinPad();
+        }
+    }
+
+    function clearPin() {
+        inputPin = "";
+        renderPinPad();
+    }
+
+    function confirmPin() {
+        const foundBox = boxes.find(b => b.pin === inputPin && b.status === 'used');
+        
+        if (foundBox) {
+            unlockBox(foundBox);
+        } else {
+            alert("番号が違います (Incorrect PIN)");
+            clearPin();
+        }
+    }
+
+    function retrieveByIC() {
+        main.innerHTML = `
+            <div class="message">ICカードをタッチしてください<br><span class="sub-message">Touch your IC Card.</span></div>
+            <div style="width:200px; height:150px; background:#eee; border-radius:10px; margin:20px auto; display:flex; align-items:center; justify-content:center; cursor:pointer;" onclick="simulateICTouch()">
+                (Touch Here to Simulate)
+            </div>
+            <button class="btn btn-back" onclick="startRetrieve()">戻る</button>
+        `;
+    }
+
+    function simulateICTouch() {
+        // Find a box locked by IC (simulated)
+        // For this game, we'll just pretend we found box 103 if it was locked by IC, 
+        // but since we don't track *which* IC card, we will just say "No box found" unless you locked one with IC in this session.
+        
+        const icBox = boxes.find(b => b.pin === 'IC' && b.status === 'used');
+        
+        if (icBox) {
+            unlockBox(icBox);
+        } else {
+            alert("該当するロッカーがありません (No locker found for this card)");
+        }
+    }
+
+    function unlockBox(box) {
+        main.innerHTML = `
+            <div class="message">扉が開きます<br><span class="sub-message">Door opening...</span></div>
+            <div style="font-size: 1.5rem; font-weight: bold; color: #2980b9;">BOX: ${box.id}</div>
+            <div style="margin-top:20px;">荷物をお取り忘れなく！</div>
+        `;
+        
+        // Reset box
+        box.status = 'available';
+        box.pin = null;
+
+        setTimeout(() => {
+            renderHome();
+        }, 4000);
+    }
+
+    // Initialize
+    renderHome();
+
+</script>
+</body>
+</html>
