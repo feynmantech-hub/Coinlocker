@@ -1,4 +1,199 @@
-	{clickAction}">
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coin Locker Simulator</title>
+    <style>
+        /* CSS reset & Basic setup	 */
+        * { box-sizing: border-box; user-select: none; }
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #2c3e50;
+            font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        /* The Screen Container */
+        #screen {
+            width: 100%;
+            max-width: 480px;
+            height: 80vh; /* Aspect ratio similar to kiosk */
+            max-height: 800px;
+            background-color: #fff;
+            border: 15px solid #333;
+            border-radius: 10px;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Header */
+        header {
+            background-color: #007bc7; /* JR Blue-ish */
+            color: white;
+            padding: 15px;
+            text-align: center;
+            font-weight: bold;
+            font-size: 1.2rem;
+            flex-shrink: 0;
+        }
+
+        /* Main Content Area */
+        main {
+            flex-grow: 1;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            position: relative;
+        }
+
+        /* Standard Buttons */
+        .btn {
+            width: 100%;
+            padding: 20px;
+            margin: 10px 0;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            transition: transform 0.1s;
+        }
+        .btn:active { transform: scale(0.98); }
+        
+        .btn-deposit { background-color: #e74c3c; color: white; } /* Red for Deposit */
+        .btn-retrieve { background-color: #27ae60; color: white; } /* Green for Retrieve */
+        .btn-option { background-color: #f1f2f6; color: #333; border: 2px solid #ccc; }
+        .btn-confirm { background-color: #007bc7; color: white; }
+        .btn-back { 
+            position: absolute; 
+            bottom: 10px; 
+            left: 10px; 
+            padding: 10px 20px; 
+            font-size: 1rem; 
+            background: #95a5a6; 
+            color: white;
+            width: auto;
+        }
+
+        /* Locker Grid UI */
+        .locker-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            width: 100%;
+        }
+        .box {
+            background-color: #bdc3c7;
+            padding: 20px;
+            border-radius: 5px;
+            font-weight: bold;
+            cursor: pointer;
+            position: relative;
+        }
+        .box.available { background-color: #3498db; color: white; }
+        .box.used { background-color: #e74c3c; color: white; opacity: 0.6; cursor: not-allowed; }
+        .box-label { font-size: 0.8rem; display: block; margin-bottom: 5px;}
+
+        /* Keypad UI */
+        .keypad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            width: 80%;
+        }
+        .key {
+            padding: 15px;
+            font-size: 1.5rem;
+            background: #ecf0f1;
+            border: 1px solid #bdc3c7;
+            border-radius: 5px;
+        }
+
+        /* Message text */
+        .message {
+            font-size: 1.3rem;
+            margin-bottom: 30px;
+            color: #333;
+        }
+        .sub-message {
+            font-size: 0.9rem;
+            color: #666;
+            margin-bottom: 20px;
+        }
+
+        /* Receipt simulation */
+        #receipt {
+            background: #fff;
+            border: 1px dashed #333;
+            padding: 10px;
+            font-family: monospace;
+            text-align: left;
+            margin-bottom: 20px;
+            display: none;
+            width: 80%;
+        }
+
+        /* Hidden utility */
+        .hidden { display: none !important; }
+
+    </style>
+</head>
+<body>
+
+    <div id="screen">
+        <header>コインロッカー (Coin Locker)</header>
+        <main id="main-content">
+            </main>
+    </div>
+
+<script>
+    // State
+    const boxes = [
+        { id: 101, size: 'S', price: 400, status: 'available', pin: null },
+        { id: 102, size: 'M', price: 500, status: 'available', pin: null },
+        { id: 103, size: 'L', price: 700, status: 'used', pin: '0000' }, // Simulated used box
+        { id: 104, size: 'S', price: 400, status: 'available', pin: null },
+        { id: 105, size: 'M', price: 500, status: 'available', pin: null },
+        { id: 106, size: 'S', price: 400, status: 'available', pin: null },
+    ];
+
+    let currentStep = 'home';
+    let selectedBoxId = null;
+    let inputPin = "";
+
+    const main = document.getElementById('main-content');
+
+    // --- RENDER FUNCTIONS ---
+
+    function renderHome() {
+        main.innerHTML = `
+            <div class="message">何をしますか？<br><span class="sub-message">Please select an operation.</span></div>
+            <button class="btn btn-deposit" onclick="startDeposit()">預け入れ<br><span style="font-size:0.8rem">Deposit</span></button>
+            <button class="btn btn-retrieve" onclick="startRetrieve()">取り出し<br><span style="font-size:0.8rem">Retrieve</span></button>
+        `;
+    }
+
+    // 1. DEPOSIT FLOW
+    function startDeposit() {
+        let gridHtml = '<div class="locker-grid">';
+        boxes.forEach(box => {
+            const statusText = box.status === 'available' ? '空き' : '使用中';
+            const cssClass = box.status === 'available' ? 'available' : 'used';
+            const clickAction = box.status === 'available' ? `selectBox(${box.id})` : '';
+            
+            gridHtml += `
+                <div class="box ${cssClass}" onclick="${clickAction}">
                     <span class="box-label">${box.id} (${box.size})</span>
                     ${statusText}<br>¥${box.price}
                 </div>
